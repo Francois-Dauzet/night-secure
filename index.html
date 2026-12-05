@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Simulateur d'Alcoolémie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #38bdf8;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 sm:p-6">
+  <div class="w-full max-w-lg space-y-5">
+    
+    <!-- Header -->
+    <header class="flex items-center justify-between pt-1">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-white">Simulateur d'Alcoolémie</h1>
+        <p id="profileSummary" class="text-xs text-slate-400">Homme • 68 kg • Élimination 0,12 g/L/h</p>
+      </div>
+      <button id="openSettingsBtn" type="button" aria-label="Paramètres" class="p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Main BAC Card -->
+    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 shadow-xl space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="viewModeLabel" class="text-xs font-medium uppercase tracking-wider text-slate-400">Taux estimé</span>
+            <span id="liveBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+              EN DIRECT
+            </span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span id="bacValue" class="text-5xl font-extrabold tracking-tight text-white">0,00</span>
+            <span class="text-lg font-semibold text-slate-400">g/L</span>
+          </div>
+        </div>
+        <div id="statusBadge" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-right">
+          Conduite autorisée
+        </div>
+      </div>
+
+      <!-- Time projection banner -->
+      <div id="recoveryInfo" class="rounded-xl bg-slate-800/70 border border-slate-700/70 px-3.5 py-2.5 text-xs text-slate-300 flex items-center justify-between">
+        <span>Aucune consommation active</span>
+        <span class="font-semibold text-emerald-400">0,00 g/L</span>
+      </div>
+
+      <!-- Interactive Chart -->
+      <div class="relative w-full h-48 pt-2">
+        <canvas id="bacChart" class="w-full h-full block rounded-xl"></canvas>
+      </div>
+
+      <!-- Time Scrubbing Slider -->
+      <div class="space-y-1.5 pt-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Explorer dans le temps : <strong id="selectedTimeDisplay" class="text-white">Maintenant</strong></span>
+          <button id="resetToLiveBtn" type="button" class="hidden text-sky-400 hover:text-sky-300 font-medium">
+            Revenir au direct
+          </button>
+        </div>
+        <input id="timeSlider" type="range" min="0" max="720" step="5" value="0" class="w-full" />
+        <div class="flex justify-between text-[10px] text-slate-500">
+          <span>Maintenant</span>
+          <span>+3h</span>
+          <span>+6h</span>
+          <span>+9h</span>
+          <span>+12h</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Button -->
+    <section class="space-y-3">
+      <button id="addDrinkBtn" type="button" class="w-full py-4 px-5 rounded-2xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-base shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2.5">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span>Ajouter 1 verre de punch (25 cl)</span>
+      </button>
+    </section>
+
+    <!-- Consumed Drinks List -->
+    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-200">
+          Verres enregistrés (<span id="drinkCount">0</span>)
+        </h2>
+        <button id="clearAllBtn" type="button" class="hidden text-xs text-rose-400 hover:text-rose-300 font-medium">
+          Réinitialiser la session
+        </button>
+      </div>
+      <div id="drinksList" class="space-y-2">
+        <p class="text-xs text-slate-500 text-center py-3">Aucun verre enregistré.</p>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Paramètres du profil</h3>
+        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Sexe</label>
+          <select id="sexInput" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white">
+            <option value="M">Homme (coef. 0,70)</option>
+            <option value="F">Femme (coef. 0,60)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Poids (kg)</label>
+          <input id="weightInput" type="number" min="40" max="200" value="68" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Vitesse d'élimination (g/L/h)</label>
+          <select id="elimRateInput" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-white">
+            <option value="0.10">0,10 g/L/h (prudente)</option>
+            <option value="0.12" selected>0,12 g/L/h (moyenne)</option>
+            <option value="0.15">0,15 g/L/h (rapide)</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="saveSettingsBtn" type="button" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition">
+        Enregistrer
+      </button>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const STORAGE_KEY = "bac_punch_simulator_v1";
+      const GRAMS_PER_PUNCH = 16; // 25 cl à ~8° = 16 g d'alcool pur
+      const ABSORPTION_MINUTES = 45; // Apéro dînatoire continu
+      const LEGAL_LIMIT = 0.50;
+      const CRIMINAL_LIMIT = 0.80;
+
+      let state = {
+        profile: {
+          sex: "M",
+          weight: 68,
+          elimRate: 0.12
+        },
+        drinks: [], // { id, timestamp }
+        offsetMinutes: 0
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            if (parsed.profile) {
+              state.profile.sex = parsed.profile.sex === "F" ? "F" : "M";
+              const w = Number(parsed.profile.weight);
+              if (w >= 40 && w <= 200) state.profile.weight = w;
+              const er = Number(parsed.profile.elimRate);
+              if ([0.10, 0.12, 0.15].includes(er)) state.profile.elimRate = er;
+            }
+            if (Array.isArray(parsed.drinks)) {
+              state.drinks = parsed.drinks.filter(
+                d => d && typeof d.timestamp === "number" && !Number.isNaN(d.timestamp)
+              );
+            }
+          }
+        } catch (e) {
+          console.warn("Impossible de charger le localStorage:", e);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              profile: state.profile,
+              drinks: state.drinks
+            })
+          );
+        } catch (e) {
+          console.warn("Impossible de sauvegarder dans le localStorage:", e);
+        }
+      }
+
+      function getWidmarkFactor() {
+        return state.profile.sex === "F" ? 0.60 : 0.70;
+      }
+
+      // Calcul chronologique minute par minute pour gérer absorption progressive + élimination continue
+      function calculateBACAt(targetTimestamp) {
+        if (!state.drinks.length) return 0;
+
+        const sorted = [...state.drinks].sort((a, b) => a.timestamp - b.timestamp);
+        const startTs = sorted[0].timestamp;
+        if (targetTimestamp <= startTs) return 0;
+
+        const r = getWidmarkFactor();
+        const weight = state.profile.weight;
+        const elimPerMin = state.profile.elimRate / 60;
+        const stepMs = 60 * 1000;
+
+        let currentBAC = 0;
+
+        for (let t = startTs; t < targetTimestamp; t += stepMs) {
+          const dtMin = Math.min(1, (targetTimestamp - t) / stepMs);
+          let absorbedGramsThisStep = 0;
+
+          for (let i = 0; i < sorted.length; i++) {
+            const elapsedMin = (t - sorted[i].timestamp) / 60000;
+            if (elapsedMin >= 0 && elapsedMin < ABSORPTION_MINUTES) {
+              absorbedGramsThisStep += (GRAMS_PER_PUNCH / ABSORPTION_MINUTES) * dtMin;
+            }
+          }
+
+          const addedBAC = absorbedGramsThisStep / (weight * r);
+          currentBAC += addedBAC;
+
+          if (currentBAC > 0) {
+            currentBAC = Math.max(0, currentBAC - elimPerMin * dtMin);
+          }
+        }
+
+        return currentBAC;
+      }
+
+      function findTimeUnderLimit(nowTs, limit) {
+        if (calculateBACAt(nowTs) < limit) {
+          // Vérifier s'il y a un pic futur au-dessus de la limite (absorption en cours)
+          let maxFuture = 0;
+          for (let m = 5; m <= 60; m += 5) {
+            maxFuture = Math.max(maxFuture, calculateBACAt(nowTs + m * 60000));
+          }
+          if (maxFuture < limit) return null;
+        }
+
+        for (let m = 5; m <= 1440; m += 5) {
+          const testTs = nowTs + m * 60000;
+          // S'assurer que toute absorption est terminée ou en baisse
+          const bacNow = calculateBACAt(testTs);
+          const bacNext = calculateBACAt(testTs + 5 * 60000);
+          if (bacNow < limit && bacNext <= bacNow) {
+            return testTs;
+          }
+        }
+        return null;
+      }
+
+      function formatDuration(minutes) {
+        const h = Math.floor(minutes / 60);
+        const m = Math.round(minutes % 60);
+        if (h === 0) return `${m} min`;
+        if (m === 0) return `${h}h`;
+        return `${h}h${m.toString().padStart(2, "0")}`;
+      }
+
+      function renderDrinksList() {
+        const listEl = document.getElementById("drinksList");
+        const countEl = document.getElementById("drinkCount");
+        const clearBtn = document.getElementById("clearAllBtn");
+
+        countEl.textContent = state.drinks.length;
+
+        if (state.drinks.length === 0) {
+          clearBtn.classList.add("hidden");
+          listEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-3">Aucun verre enregistré.</p>`;
+          return;
+        }
+
+        clearBtn.classList.remove("hidden");
+        const sortedDesc = [...state.drinks].sort((a, b) => b.timestamp - a.timestamp);
+
+        listEl.innerHTML = sortedDesc
+          .map((drink, index) => {
+            const num = sortedDesc.length - index;
+            return `
+              <div class="flex items-center justify-between rounded-xl bg-slate-800/60 border border-slate-700/60 px-3.5 py-2.5">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-400 text-xs font-bold flex items-center justify-center">
+                    ${num}
+                  </span>
+                  <span class="text-sm font-medium text-slate-200">Verre de punch (25 cl)</span>
+                </div>
+                <button type="button" data-id="${drink.id}" class="delete-drink-btn p-1.5 text-slate-400 hover:text-rose-400 transition" aria-label="Supprimer ce verre">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            `;
+          })
+          .join("");
+
+        listEl.querySelectorAll(".delete-drink-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-id");
+            state.drinks = state.drinks.filter(d => String(d.id) !== String(id));
+            saveState();
+            updateUI();
+          });
+        });
+      }
+
+      function drawChart(nowTs, selectedTs) {
+        const canvas = document.getElementById("bacChart");
+        if (!canvas) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        const padLeft = 34;
+        const padRight = 12;
+        const padTop = 14;
+        const padBottom = 22;
+        const chartW = w - padLeft - padRight;
+        const chartH = h - padTop - padBottom;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Générer les points sur 12h (720 min)
+        const totalMinutes = 720;
+        const step = 10;
+        const points = [];
+        let maxBAC = 1.0;
+
+        for (let m = 0; m <= totalMinutes; m += step) {
+          const ts = nowTs + m * 60000;
+          const bac = calculateBACAt(ts);
+          if (bac > maxBAC) maxBAC = Math.ceil(bac * 5) / 5;
+          points.push({ m, bac });
+        }
+
+        const getX = m => padLeft + (m / totalMinutes) * chartW;
+        const getY = bac => padTop + chartH - (bac / maxBAC) * chartH;
+
+        // Grille horizontale
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.fillStyle = "#64748b";
+        ctx.font = "10px sans-serif";
+        ctx.textAlign = "right";
+
+        [0, 0.5, 0.8, maxBAC].forEach(val => {
+          if (val > maxBAC) return;
+          const y = getY(val);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(w - padRight, y);
+          ctx.stroke();
+          ctx.fillText(val.toFixed(1).replace(".", ","), padLeft - 6, y + 3);
+        });
+
+        // Ligne seuil légal 0,50 g/L
+        const yLegal = getY(LEGAL_LIMIT);
+        ctx.save();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, yLegal);
+        ctx.lineTo(w - padRight, yLegal);
+        ctx.stroke();
+        ctx.restore();
+
+        // Ligne seuil délictuel 0,80 g/L
+        if (CRIMINAL_LIMIT <= maxBAC) {
+          const yCrim = getY(CRIMINAL_LIMIT);
+          ctx.save();
+          ctx.strokeStyle = "#ef4444";
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, yCrim);
+          ctx.lineTo(w - padRight, yCrim);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Courbe d'alcoolémie
+        ctx.beginPath();
+        points.forEach((pt, idx) => {
+          const x = getX(pt.m);
+          const y = getY(pt.bac);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Remplissage sous courbe
+        ctx.lineTo(getX(totalMinutes), getY(0));
+        ctx.lineTo(getX(0), getY(0));
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, padTop, 0, padTop + chartH);
+        grad.addColorStop(0, "rgba(56, 189, 248, 0.25)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0.0)");
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Curseur sélectionné
+        const selM = (selectedTs - nowTs) / 60000;
+        const selX = getX(Math.max(0, Math.min(totalMinutes, selM)));
+        const selBAC = calculateBACAt(selectedTs);
+        const selY = getY(selBAC);
+
+        ctx.beginPath();
+        ctx.moveTo(selX, padTop);
+        ctx.lineTo(selX, padTop + chartH);
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(selX, selY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = selBAC >= CRIMINAL_LIMIT ? "#ef4444" : selBAC >= LEGAL_LIMIT ? "#f59e0b" : "#10b981";
+        ctx.fill();
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Axe X
+        ctx.fillStyle = "#64748b";
+        ctx.textAlign = "center";
+        [0, 180, 360, 540, 720].forEach(m => {
+          const label = m === 0 ? "0h" : `+${m / 60}h`;
+          ctx.fillText(label, getX(m), h - 6);
+        });
+      }
+
+      function updateUI() {
+        const nowTs = Date.now();
+        const selectedTs = nowTs + state.offsetMinutes * 60000;
+        const bac = calculateBACAt(selectedTs);
+
+        // Profil header
+        const sexLabel = state.profile.sex === "F" ? "Femme" : "Homme";
+        document.getElementById("profileSummary").textContent =
+          `${sexLabel} • ${state.profile.weight} kg • Élimination ${state.profile.elimRate.toFixed(2).replace(".", ",")} g/L/h`;
+
+        // Valeur BAC
+        document.getElementById("bacValue").textContent = bac.toFixed(2).replace(".", ",");
+
+        // Mode direct vs projection
+        const liveBadge = document.getElementById("liveBadge");
+        const resetLiveBtn = document.getElementById("resetToLiveBtn");
+        const selectedTimeDisplay = document.getElementById("selectedTimeDisplay");
+
+        if (state.offsetMinutes === 0) {
+          liveBadge.classList.remove("hidden");
+          resetLiveBtn.classList.add("hidden");
+       
