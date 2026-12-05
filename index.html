@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Simulateur d'Alcoolémie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-4 font-sans select-none">
+  <div class="w-full max-w-md space-y-4">
+    <header class="flex items-center justify-between pt-1">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Simulateur d'Alcoolémie</h1>
+        <p id="profileSummary" class="text-xs text-slate-400">Homme • 68 kg • 0,12 g/L/h</p>
+      </div>
+      <button type="button" onclick="toggleModal(true)" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 hover:bg-slate-700">
+        Profil
+      </button>
+    </header>
+
+    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4 shadow-xl">
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="liveBadge" class="text-[10px] font-bold uppercase tracking-wider text-sky-400">EN DIRECT</span>
+          <div class="flex items-baseline gap-1.5 mt-1">
+            <span id="bacValue" class="text-5xl font-extrabold tracking-tight">0,00</span>
+            <span class="text-lg font-semibold text-slate-400">g/L</span>
+          </div>
+        </div>
+        <div id="statusBadge" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+          Sous la limite (&lt; 0,50)
+        </div>
+      </div>
+
+      <div id="recoveryInfo" class="rounded-xl bg-slate-800/80 border border-slate-700/70 px-3.5 py-2.5 text-xs flex justify-between items-center">
+        <span>Aucune consommation active</span>
+        <span class="font-semibold text-emerald-400">Prêt à conduire</span>
+      </div>
+
+      <div class="w-full h-44">
+        <canvas id="bacChart" class="w-full h-full block rounded-xl"></canvas>
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex justify-between text-xs">
+          <span class="text-slate-400">Projection : <strong id="selectedTimeDisplay" class="text-white">Maintenant</strong></span>
+          <button id="resetToLiveBtn" type="button" onclick="resetLive()" class="hidden text-sky-400 font-semibold">Direct</button>
+        </div>
+        <input id="timeSlider" type="range" min="0" max="720" step="5" value="0" oninput="onSlide(this.value)" class="w-full accent-sky-400" />
+        <div class="flex justify-between text-[10px] text-slate-500">
+          <span>0h</span><span>+3h</span><span>+6h</span><span>+9h</span><span>+12h</span>
+        </div>
+      </div>
+    </section>
+
+    <button type="button" onclick="addDrink()" class="w-full py-4 rounded-2xl bg-sky-500 active:bg-sky-400 text-slate-950 font-bold text-base shadow-lg shadow-sky-500/20 transition">
+      + Ajouter 1 verre de punch (25 cl)
+    </button>
+
+    <section class="rounded-2xl bg-slate-900 border border-slate-800 p-4 space-y-3">
+      <div class="flex justify-between items-center">
+        <h2 class="text-sm font-semibold">Verres enregistrés (<span id="drinkCount">0</span>)</h2>
+        <button id="clearAllBtn" type="button" onclick="clearAll()" class="hidden text-xs text-rose-400 font-medium">Tout effacer</button>
+      </div>
+      <div id="drinksList" class="space-y-2"></div>
+    </section>
+  </div>
+
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-3 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold">Paramètres du profil</h3>
+        <button type="button" onclick="toggleModal(false)" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Sexe</label>
+        <select id="sexInput" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white">
+          <option value="M">Homme (coef. 0,70)</option>
+          <option value="F">Femme (coef. 0,60)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Poids (kg)</label>
+        <input id="weightInput" type="number" min="40" max="200" value="68" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Vitesse d'élimination (g/L/h)</label>
+        <select id="elimRateInput" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white">
+          <option value="0.10">0,10 g/L/h (prudente)</option>
+          <option value="0.12" selected>0,12 g/L/h (moyenne)</option>
+          <option value="0.15">0,15 g/L/h (rapide)</option>
+        </select>
+      </div>
+      <button type="button" onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-bold text-sm">Enregistrer</button>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "bac_punch_v2";
+    let state = { profile: { sex: "M", weight: 68, elimRate: 0.12 }, drinks: [], offset: 0 };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (saved && Array.isArray(saved.drinks)) state = { ...state, ...saved, offset: 0 };
+    } catch (e) {}
+
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify({ profile: state.profile, drinks: state.drinks })); } catch (e) {}
+    }
+
+    function addDrink() {
+      state.drinks.push({ id: Date.now() + Math.random(), ts: Date.now() });
+      state.offset = 0;
+      document.getElementById("timeSlider").value = 0;
+      save();
+      render();
+    }
+
+    function removeDrink(id) {
+      state.drinks = state.drinks.filter(d => d.id !== id);
+      save();
+      render();
+    }
+
+    function clearAll() {
+      state.drinks = [];
+      state.offset = 0;
+      document.getElementById("timeSlider").value = 0;
+      save();
+      render();
+    }
+
+    function onSlide(val) {
+      state.offset = Number(val) || 0;
+      render();
+    }
+
+    function resetLive() {
+      state.offset = 0;
+      document.getElementById("timeSlider").value = 0;
+      render();
+    }
+
+    function toggleModal(show) {
+      const m = document.getElementById("settingsModal");
+      if (show) {
+        document.getElementById("sexInput").value = state.profile.sex;
+        document.getElementById("weightInput").value = state.profile.weight;
+        document.getElementById("elimRateInput").value = state.profile.elimRate.toFixed(2);
+        m.classList.remove("hidden");
+      } else {
+        m.classList.add("hidden");
+      }
+    }
+
+    function saveSettings() {
+      state.profile.sex = document.getElementById("sexInput").value === "F" ? "F" : "M";
+      const w = Number(document.getElementById("weightInput").value);
+      if (w >= 40 && w <= 200) state.profile.weight = w;
+      state.profile.elimRate = Number(document.getElementById("elimRateInput").value) || 0.12;
+      save();
+      toggleModal(false);
+      render();
+    }
+
+    function calcBAC(targetTs) {
+      if (!state.drinks.length) return 0;
+      const sorted = [...state.drinks].sort((a, b) => a.ts - b.ts);
+      const start = sorted[0].ts;
+      if (targetTs <= start) return 0;
+      const r = state.profile.sex === "F" ? 0.60 : 0.70;
+      const elimMin = state.profile.elimRate / 60;
+      let bac = 0;
+      for (let t = start; t < targetTs; t += 60000) {
+        const dt = Math.min(1, (targetTs - t) / 60000);
+        let grams = 0;
+        for (const d of sorted) {
+          const el = (t - d.ts) / 60000;
+          if (el >= 0 && el < 45) grams += (16 / 45) * dt;
+        }
+        bac = Math.max(0, bac + grams / (state.profile.weight * r) - elimMin * dt);
+      }
+      return bac;
+    }
+
+    function fmtDur(m) {
+      const h = Math.floor(m / 60), min = Math.round(m % 60);
+      return h === 0 ? `${min} min` : min === 0 ? `${h}h` : `${h}h${String(min).padStart(2, "0")}`;
+    }
+
+    function render() {
+      const now = Date.now();
+      const selTs = now + state.offset * 60000;
+      const bac = calcBAC(selTs);
+
+      document.getElementById("profileSummary").textContent =
+        `${state.profile.sex === "F" ? "Femme" : "Homme"} • ${state.profile.weight} kg • ${state.profile.elimRate.toFixed(2).replace(".", ",")} g/L/h`;
+      document.getElementById("bacValue").textContent = bac.toFixed(2).replace(".", ",");
+      document.getElementById("liveBadge").textContent = state.offset === 0 ? "EN DIRECT" : "PROJECTION";
+      document.getElementById("resetToLiveBtn").classList.toggle("hidden", state.offset === 0);
+      document.getElementById("selectedTimeDisplay").textContent = state.offset === 0 ? "Maintenant" : `Dans ${fmtDur(state.offset)}`;
+
+      const sb = document.getElementById("statusBadge");
+      if (bac >= 0.8) {
+        sb.className = "px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30";
+        sb.textContent = "Délit (≥ 0,80)";
+      } else if (bac >= 0.5) {
+        sb.className = "px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30";
+        sb.textContent = "Interdit (≥ 0,50)";
+      } else {
+        sb.className = "px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+        sb.textContent = "Sous la limite (< 0,50)";
+      }
+
+      let waitLegal = null, waitZero = null;
+      for (let m = 5; m <= 1440; m += 5) {
+        const b1 = calcBAC(now + m * 60000), b2 = calcBAC(now + (m + 5) * 60000);
+        if (!waitLegal && b1 < 0.5 && b2 <= b1 && (calcBAC(now) >= 0.5 || m > 45)) waitLegal = m;
+        if (!waitZero && b1 < 0.01 && b2 <= b1) { waitZero = m; break; }
+      }
+
+      const rec = document.getElementById("recoveryInfo");
+      if (!state.drinks.length) {
+        rec.innerHTML = `<span>Aucune consommation active</span><span class="font-semibold text-emerald-400">Prêt à conduire</span>`;
+      } else if (calcBAC(now) >= 0.5 && waitLegal) {
+        rec.innerHTML = `<span>Retour sous 0,50 g/L dans :</span><span class="font-bold text-amber-400">${fmtDur(waitLegal)}</span>`;
+      } else if (waitZero) {
+        rec.innerHTML = `<span>Élimination totale dans :</span><span class="font-semibold text-emerald-400">${fmtDur(waitZero)}</span>`;
+      }
+
+      document.getElementById("drinkCount").textContent = state.drinks.length;
+      document.getElementById("clearAllBtn").classList.toggle("hidden", !state.drinks.length);
+      const list = document.getElementById("drinksList");
+      list.innerHTML = state.drinks.length
+        ? [...state.drinks].reverse().map((d, i) => `
+            <div class="flex justify-between items-center rounded-xl bg-slate-800/70 px-3.5 py-2.5 text-sm">
+              <span>#${state.drinks.length - i} • Verre de punch (25 cl)</span>
+              <button type="button" onclick="removeDrink(${d.id})" class="text-slate-400 hover:text-rose-400 px-2 font-bold">&times;</button>
+            </div>`).join("")
+        : `<p class="text-xs text-slate-500 text-center py-2">Aucun verre enregistré.</p>`;
+
+      drawChart(now, selTs);
+    }
+
+    function drawChart(now, selTs) {
+      const c = document.getElementById("bacChart");
+      const dpr = window.devicePixelRatio || 1;
+      const r = c.getBoundingClientRect();
+      c.width = r.width * dpr;
+      c.height = r.height * dpr;
+      const ctx = c.getContext("2d");
+      ctx.scale(dpr, dpr);
+      const w = r.width, h = r.height, pL = 28, pR = 10, pT = 10, pB = 18;
+      const cW = w - pL - pR, cH = h - pT - pB;
+      let maxB = 1.0;
+      const pts = [];
+      for (let m = 0; m <= 720; m += 15) {
+        const b = calcBAC(now + m * 60000);
+        if (b > maxB) maxB = Math.ceil(b * 5) / 5;
+        pts.push({ m, b });
+      }
+      const gx = m => pL + (m / 720) * cW, gy = b => pT + cH - (b / maxB) * cH;
+      ctx.strokeStyle = "#1e293b";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "10px sans-serif";
+      [0, 0.5, 0.8].forEach(v => {
+        ctx.beginPath();
+        ctx.moveTo(pL, gy(v));
+        ctx.lineTo(w - pR, gy(v));
+        ctx.stroke();
+        ctx.fillText(v.toFixed(1), 2, gy(v) + 3);
+      });
+      ctx.strokeStyle = "#f59e0b";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pL, gy(0.5));
+      ctx.lineTo(w - pR, gy(0.5));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      pts.forEach((pt, i) => i ? ctx.lineTo(gx(pt.m), gy(pt.b)) : ctx.moveTo(gx(pt.m), gy(pt.b)));
+      ctx.stroke();
+      const sx = gx(Math.min(720, Math.max(0, (selTs - now) / 60000))), sy = gy(calcBAC(selTs));
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(sx, sy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    setInterval(render, 30000);
+    window.addEventListener("resize", render);
+    render();
+  </script>
+</body>
+</html>
